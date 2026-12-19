@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+/* PWA: own service worker inside /challenge/admin/, scope = this folder only.
+   It never touches /challenge/sw.js or Challenge.html. */
+(function () {
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", function () {
+    var reg = navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    if (reg && reg.catch) reg.catch(function () {});
+    /* cleanup: an older admin.html registered /challenge/admin-sw.js at the
+       /challenge/ root scope, which would hijack Challenge.html. Remove only
+       that one registration, never the Challenge service worker. */
+    if (!navigator.serviceWorker.getRegistrations) return;
+    var rootScope = new URL("../", location.href).href;
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) {
+        var w = r.active || r.waiting || r.installing;
+        if (r.scope === rootScope && w && /\/admin-sw\.js$/.test(w.scriptURL)) {
+          r.unregister().then(function () {
+            /* put the Challenge worker back at /challenge/ so its offline cache
+               keeps working */
+            navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(function () {});
+          }).catch(function () {});
+        }
+      });
+    }).catch(function () {});
+  });
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070A">
+<title>Challenge accounts</title><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:#05070A;color:#EEF2F6;font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,Arial;display:flex;justify-content:center;padding:18px 14px 30px}
+  .wrap{width:100%;max-width:430px}
+  .mark{width:58px;height:58px;border-radius:50%;overflow:hidden;background:#100E26;display:flex;align-items:center;justify-content:center;margin:6px auto 10px}.mark img{display:block;width:100%;height:100%;object-fit:cover}
+  h1{font:800 19px system-ui;text-align:center;margin-bottom:2px}
+  .sub{text-align:center;color:#C9A227;font:800 14px system-ui;margin-bottom:16px}
+  .card{background:#0E141C;border:1px solid #223041;border-radius:16px;padding:14px;margin-bottom:12px}
+  label{display:block;margin-bottom:10px}
+  label span{display:block;font:700 12.5px system-ui;color:#9FB0C4;margin-bottom:5px}
+  input{width:100%;height:46px;border-radius:12px;border:1px solid #263340;background:#111A24;color:#EEF2F6;font:800 16px system-ui;padding:0 12px}
+  button{width:100%;height:46px;border-radius:12px;border:0;background:#C9A227;color:#1a1208;font:800 15px system-ui;cursor:pointer}
+  button.ghost{background:#16202C;color:#DCE6F2;border:1px solid #263340}
+  button.mini{width:auto;height:36px;padding:0 12px;border-radius:10px;font:800 13px system-ui}
+  .row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #1B2532}
+  .row:first-child{border-top:0}
+  .nm{flex:1;min-width:0}
+  .nm b{display:block;font:800 15.5px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nm i{display:block;font:600 11.5px system-ui;color:#7F91A6;font-style:normal;margin-top:2px}
+  .msg{display:none;margin-top:10px;text-align:center;font:700 13.5px system-ui;color:#FF8A80}
+  .msg.ok{color:#7FD1A6}
+  .hint{color:#7F91A6;font:600 12px system-ui;text-align:center;margin-top:8px}
+  #panel{display:none}
+  .pw{position:relative;display:block}
+  .pw input{padding-left:48px}
+  button.eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;min-width:36px;padding:0;border:0;background:transparent;color:#C9A227;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:10px}
+  button.eye:active{background:#16202C}
+  button.eye svg{width:21px;height:21px;display:block;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mark"><img src="data:image/webp;base64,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" width="58" height="58" alt="MF"></div>
+  <h1>Challenge accounts</h1>
+  <div class="sub">حسابات التحدي</div>
+
+  <div class="card" id="gateCard">
+    <label><span>باسورد الأدمن</span><span class="pw"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="eye" data-for="pw" aria-label="إظهار الباسورد"></button></span></label>
+    <button id="go">دخول</button>
+    <div class="msg" id="gateMsg"></div>
+  </div>
+
+  <div id="panel">
+    <div class="card">
+      <div style="font:800 14px system-ui;margin-bottom:8px">الحسابات</div>
+      <div id="list"></div>
+      <div class="hint" id="count"></div>
+    </div>
+
+    <div class="card">
+      <div style="font:800 14px system-ui;margin-bottom:8px">إضافة حساب</div>
+      <label><span>الاسم</span><input id="nName" type="text" autocomplete="off"></label>
+      <label><span>كلمة المرور</span><span class="pw"><input id="nPass" type="password" autocomplete="new-password"><button type="button" class="eye" data-for="nPass" aria-label="إظهار الباسورد"></button></span></label>
+      <button id="add">إضافة</button>
+    </div>
+
+    <div class="card">
+      <div style="font:800 14px system-ui;margin-bottom:8px">تغيير باسورد حساب</div>
+      <label><span>الاسم</span><input id="cName" type="text" autocomplete="off"></label>
+      <label><span>كلمة المرور الجديدة</span><span class="pw"><input id="cPass" type="password" autocomplete="new-password"><button type="button" class="eye" data-for="cPass" aria-label="إظهار الباسورد"></button></span></label>
+      <button id="chg">تغيير</button>
+    </div>
+
+    <button class="ghost" id="out">خروج</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var DEF = "https://script.google.com/macros/s/AKfycbxIjLZIsE7JO_0zTk_rVpqcwrRvdbFhOKT-9px5g8P8HsplqjODYcgpQk_L4-lp2k2N/exec";
+  var qs = new URLSearchParams(location.search);
+  var EP = qs.get("ep") || DEF;
+  var KEY = "chadmin.key.v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var key = "";
+
+  function msg(t, good) { var m = $("msg"); m.textContent = t || ""; m.className = "msg" + (good ? " ok" : ""); m.style.display = t ? "block" : "none"; if (t) { try { m.scrollIntoView({ block: "center" }); } catch (e) {} } }
+  function gateMsg(t) { var m = $("gateMsg"); m.textContent = t || ""; m.style.display = t ? "block" : "none"; }
+
+  function call(params) {
+    return new Promise(function (res, rej) {
+      var cb = "adcb" + Math.random().toString(36).slice(2);
+      var s = document.createElement("script"), done = false;
+      var q = Object.keys(params).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+      window[cb] = function (o) { done = true; cleanup(); res(o); };
+      s.src = EP + (EP.indexOf("?") >= 0 ? "&" : "?") + q + "&callback=" + cb;
+      s.onerror = function () { if (done) return; cleanup(); rej(new Error("net")); };
+      function cleanup() { try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
+      document.head.appendChild(s);
+      setTimeout(function () { if (!done) { cleanup(); rej(new Error("timeout")); } }, 20000);
+    });
+  }
+
+  function arabic(t) {
+    var s = String(t || "");
+    if (/wrong admin password/i.test(s)) return "باسورد الأدمن غلط.";
+    if (/admin session ended/i.test(s)) return "جلسة الأدمن خلصت، ادخل تاني.";
+    if (/already an account/i.test(s)) return "فيه حساب بالاسم ده خلاص.";
+    if (/no account called/i.test(s)) return "مفيش حساب بالاسم ده.";
+    if (/shorter than 6/i.test(s)) return "كلمة المرور أقل من 6 حروف.";
+    if (/type a name/i.test(s)) return "اكتب الاسم.";
+    if (/wrong name or password/i.test(s)) return "الاسم أو كلمة المرور غلط.";
+    if (/^net$|^timeout$/i.test(s)) return "مش قادر أوصل للسيرفر، جرّب تاني.";
+    if (/unknown action/i.test(s)) return "السيرفر لسه مش متظبط للصفحة دي. كلّم الأدمن.";
+    return s || "حصلت مشكلة، جرّب تاني.";
+  }
+
+  function paint(accounts) {
+    var box = $("list");
+    box.innerHTML = "";
+    if (!accounts || !accounts.length) {
+      box.innerHTML = '<div class="hint">مفيش حسابات لسه.</div>';
+      $("count").textContent = "";
+      return;
+    }
+    accounts.forEach(function (a) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var nm = document.createElement("div");
+      nm.className = "nm";
+      nm.innerHTML = "<b></b><i></i>";
+      nm.querySelector("b").textContent = a.name;
+      nm.querySelector("i").textContent = a.at ? ("اتضاف " + a.at) : "";
+      var del = document.createElement("button");
+      del.className = "mini ghost";
+      del.textContent = "مسح";
+      del.addEventListener("click", function () {
+        if (!confirm("أمسح حساب " + a.name + "؟")) return;
+        del.disabled = true;
+        call({ action: "chdel", key: key, name: a.name }).then(function (o) {
+          del.disabled = false;
+          if (o && o.ok) { paint(o.accounts); msg("اتمسح حساب " + a.name + ".", true); }
+          else msg(arabic(o && o.error));
+        }).catch(function (e) { del.disabled = false; msg(arabic(String(e && e.message || e))); });
+      });
+      var use = document.createElement("button");
+      use.className = "mini ghost";
+      use.textContent = "باسورد";
+      use.addEventListener("click", function () {
+        $("cName").value = a.name;
+        $("cPass").focus();
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      });
+      row.appendChild(nm); row.appendChild(use); row.appendChild(del);
+      box.appendChild(row);
+    });
+    $("count").textContent = accounts.length + " حساب";
+  }
+
+  function load() {
+    call({ action: "chlist", key: key }).then(function (o) {
+      if (o && o.ok) { paint(o.accounts); return; }
+      drop(); gateMsg(arabic(o && o.error));
+    }).catch(function (e) { gateMsg(arabic(String(e && e.message || e))); });
+  }
+
+  function drop() {
+    key = "";
+    try { sessionStorage.removeItem(KEY); } catch (e) {}
+    $("panel").style.display = "none";
+    $("gateCard").style.display = "";
+  }
+
+  function enter(k) {
+    key = k;
+    try { sessionStorage.setItem(KEY, k); } catch (e) {}
+    $("gateCard").style.display = "none";
+    $("panel").style.display = "block";
+    load();
+  }
+
+  $("go").addEventListener("click", function () {
+    var pw = String($("pw").value || "");
+    if (!pw) { gateMsg("اكتب باسورد الأدمن."); return; }
+    $("go").disabled = true; $("go").textContent = "بيدخل..."; gateMsg("");
+    call({ action: "chadmin", pass: pw }).then(function (o) {
+      $("go").disabled = false; $("go").textContent = "دخول";
+      if (o && o.ok && o.key) { $("pw").value = ""; enter(o.key); return; }
+      gateMsg(arabic(o && o.error));
+    }).catch(function (e) { $("go").disabled = false; $("go").textContent = "دخول"; gateMsg(arabic(String(e && e.message || e))); });
+  });
+  $("pw").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("go").click(); } });
+
+  /* the eye: show / hide what is typed in every password box */
+  var EYE_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>';
+  [].forEach.call(document.querySelectorAll("button.eye"), function (b) {
+    var inp = document.getElementById(b.getAttribute("data-for"));
+    if (!inp) return;
+    b.innerHTML = EYE_ON;
+    b.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var shown = inp.type === "text";
+      inp.type = shown ? "password" : "text";
+      b.innerHTML = shown ? EYE_ON : EYE_OFF;
+      b.setAttribute("aria-label", shown ? "إظهار الباسورد" : "إخفاء الباسورد");
+      try { inp.focus(); } catch (err) {}
+    });
+  });
+
+
+  $("add").addEventListener("click", function () {
+    var nm = String($("nName").value || "").trim(), ps = String($("nPass").value || "");
+    if (!nm) { msg("اكتب الاسم."); return; }
+    if (ps.length < 6) { msg("كلمة المرور أقل من 6 حروف."); return; }
+    $("add").disabled = true; msg("");
+    call({ action: "chadd", key: key, name: nm, pass: ps }).then(function (o) {
+      $("add").disabled = false;
+      if (o && o.ok) { $("nName").value = ""; $("nPass").value = ""; paint(o.accounts); msg("اتضاف حساب " + nm + ".", true); }
+      else msg(arabic(o && o.error));
+    }).catch(function (e) { $("add").disabled = false; msg(arabic(String(e && e.message || e))); });
+  });
+
+  $("chg").addEventListener("click", function () {
+    var nm = String($("cName").value || "").trim(), ps = String($("cPass").value || "");
+    if (!nm) { msg("اكتب الاسم."); return; }
+    if (ps.length < 6) { msg("كلمة المرور أقل من 6 حروف."); return; }
+    $("chg").disabled = true; msg("");
+    call({ action: "chsetpass", key: key, name: nm, pass: ps }).then(function (o) {
+      $("chg").disabled = false;
+      if (o && o.ok) { $("cName").value = ""; $("cPass").value = ""; paint(o.accounts); msg("اتغير باسورد " + nm + ".", true); }
+      else msg(arabic(o && o.error));
+    }).catch(function (e) { $("chg").disabled = false; msg(arabic(String(e && e.message || e))); });
+  });
+
+  $("out").addEventListener("click", function () { drop(); gateMsg(""); });
+
+  var held = "";
+  try { held = sessionStorage.getItem(KEY) || ""; } catch (e) {}
+  if (held) enter(held); else { $("panel").style.display = "none"; }
+})();
+</script>
+</body>
+</html>
